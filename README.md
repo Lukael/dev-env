@@ -1,6 +1,6 @@
 # dev-env
 
-개인 개발 환경을 빠르게 재현하고, GPU 서버 기반 원격 개발 환경을 운영하기 위한 설정/문서 모음입니다. macOS 초기 세팅, 터미널 편의 설정, Coder 기반 Docker 개발 템플릿, GPU 모니터링/유휴 프로세스 알림을 한 리포지토리에 정리합니다.
+개인 개발 환경을 빠르게 재현하고, GPU 서버 기반 원격 개발 환경을 운영하기 위한 설정/문서 모음입니다. macOS 초기 세팅, 터미널 편의 설정, Coder 기반 Docker 개발 템플릿, GPU 모니터링/유휴 프로세스 알림, 키보드/트랙볼 설정 백업을 한 리포지토리에 정리합니다.
 
 ## 주요 구성
 
@@ -11,6 +11,7 @@
 | [`server/templates/`](./server/templates) | Coder 워크스페이스용 Dockerfile/Terraform 템플릿입니다. Ubuntu CUDA 환경과 MATLAB 환경을 제공합니다. |
 | [`server/gpu-monitoring/`](./server/gpu-monitoring) | GPU 사용 현황 대시보드와 유휴 GPU 프로세스 감지/알림 스크립트입니다. |
 | [`server/reboot-notify/`](./server/reboot-notify) | 서버 재부팅 시 Slack으로 알림을 보내는 systemd 서비스 예시입니다. |
+| [`hardware/`](./hardware) | 키보드/트랙볼 키맵 설정 백업 파일입니다. |
 
 ## 빠른 시작
 
@@ -104,6 +105,15 @@ cd server/gpu-monitoring/gpu-dashboard
 - `SLACK_CHANNEL_ID`
 
 설치 예시는 [`server/reboot-notify/README.md`](./server/reboot-notify/README.md)를 참고하세요.
+
+### 6. 하드웨어 설정 백업
+
+[`hardware`](./hardware)에는 입력 장치의 키맵 설정을 백업해 둡니다. 장치를 초기화했거나 새 장비에 연결했을 때 각 설정 앱에서 불러와 복원합니다.
+
+| 장치 | 파일 | 복원 도구 |
+| --- | --- | --- |
+| Elimkeys Elytra (키보드) | [`elytra.vil`](./hardware/Elimkeys%20Elytra/elytra.vil) | [Vial](https://get.vial.today/)에서 `File > Load saved layout...` |
+| Keychron Nape Pro (트랙볼) | [`TrackballKeymap-Nape Pro-2026-11-30.json`](./hardware/Keychron%20Nape%20Pro/TrackballKeymap-Nape%20Pro-2026-11-30.json) | [Keychron Launcher](https://launcher.keychron.com/)에서 키맵 파일 가져오기 |
 
 ## 보안/개인 설정 주의사항
 
