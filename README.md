@@ -116,6 +116,11 @@ cd server/gpu-monitoring/gpu-dashboard
 | Elimkeys Elytra (키보드) | [`elytra.vil`](./hardware/Elimkeys%20Elytra/elytra.vil) | [Vial](https://get.vial.today/)에서 `File > Load saved layout...` |
 | Keychron Nape Pro (트랙볼) | [`TrackballKeymap-Nape Pro-2026-11-30.json`](./hardware/Keychron%20Nape%20Pro/TrackballKeymap-Nape%20Pro-2026-11-30.json) | [Keychron Launcher](https://launcher.keychron.com/)에서 키맵 파일 가져오기 |
 
+Keychron Nape Pro 백업 파일에는 Angle과 DPI 값이 들어 있지 않습니다. 키맵을 불러온 뒤 Keychron Launcher에서 다음 값을 직접 설정하세요.
+
+- Angle: 30도
+- DPI: 700
+
 ## 보안/개인 설정 주의사항
 
 이 리포지토리에는 개인 개발 환경과 서버 운영 스크립트가 포함되어 있으므로 다음 사항을 주의하세요.
