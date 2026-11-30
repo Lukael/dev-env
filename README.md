@@ -1,6 +1,6 @@
 # dev-env
 
-개인 개발 환경을 빠르게 재현하고, GPU 서버 기반 원격 개발 환경을 운영하기 위한 설정/문서 모음입니다. macOS 초기 세팅, 터미널 편의 설정, Coder 기반 Docker 개발 템플릿, GPU 모니터링/유휴 프로세스 알림, Spec-Driven Development 참고 문서를 한 리포지토리에 정리합니다.
+개인 개발 환경을 빠르게 재현하고, GPU 서버 기반 원격 개발 환경을 운영하기 위한 설정/문서 모음입니다. macOS 초기 세팅, 터미널 편의 설정, Coder 기반 Docker 개발 템플릿, GPU 모니터링/유휴 프로세스 알림을 한 리포지토리에 정리합니다.
 
 ## 주요 구성
 
@@ -11,8 +11,6 @@
 | [`server/templates/`](./server/templates) | Coder 워크스페이스용 Dockerfile/Terraform 템플릿입니다. Ubuntu CUDA 환경과 MATLAB 환경을 제공합니다. |
 | [`server/gpu-monitoring/`](./server/gpu-monitoring) | GPU 사용 현황 대시보드와 유휴 GPU 프로세스 감지/알림 스크립트입니다. |
 | [`server/reboot-notify/`](./server/reboot-notify) | 서버 재부팅 시 Slack으로 알림을 보내는 systemd 서비스 예시입니다. |
-| [`spec-kit/`](./spec-kit) | GitHub Spec Kit 기반 Spec-Driven Development 사용 가이드와 constitution 문서입니다. |
-| [`claude/`](./claude) | Claude Code 사용 권한, 모델, 플러그인, 언어 설정 예시입니다. |
 
 ## 빠른 시작
 
@@ -104,19 +102,6 @@ cd server/gpu-monitoring/gpu-dashboard
 
 설치 예시는 [`server/reboot-notify/README.md`](./server/reboot-notify/README.md)를 참고하세요.
 
-### 6. Spec Kit 문서
-
-[`spec-kit/README.md`](./spec-kit/README.md)는 GitHub Spec Kit을 이용한 Spec-Driven Development 흐름을 정리합니다.
-
-권장 순서:
-
-1. `specify init`
-2. `/speckit.constitution`
-3. `/speckit.specify`
-4. `/speckit.plan`
-5. `/speckit.tasks`
-6. `/speckit.implement`
-
 ## 보안/개인 설정 주의사항
 
 이 리포지토리에는 개인 개발 환경과 서버 운영 스크립트가 포함되어 있으므로 다음 사항을 주의하세요.
@@ -132,4 +117,3 @@ cd server/gpu-monitoring/gpu-dashboard
 - [server/gpu-monitoring/gpu-dashboard/README.md](./server/gpu-monitoring/gpu-dashboard/README.md): GPU 대시보드 설치
 - [server/gpu-monitoring/idle-check/README.md](./server/gpu-monitoring/idle-check/README.md): 유휴 GPU 프로세스 감지 서비스
 - [server/reboot-notify/README.md](./server/reboot-notify/README.md): 재부팅 Slack 알림 서비스
-- [spec-kit/README.md](./spec-kit/README.md): Spec Kit 사용 방법
