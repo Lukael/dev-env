@@ -23,12 +23,15 @@ cd initial
 brew bundle --file=brewfile
 ```
 
-설치 항목 예시:
+설치 항목:
 
-- CLI/개발 도구: `git`, `mas`, `coder`, `lazygit`, `python@3.12`, `pipenv`
-- 터미널/에디터: iTerm2, Visual Studio Code, PyCharm
-- 생산성 앱: Slack, Notion, Google Drive, Maccy, BetterTouchTool
-- Mac App Store 앱: Xcode, KakaoTalk, RunCat, UpNote, Hidden Bar
+- CLI/개발 도구: `coder`, `gh`, `git`, `lazygit`, `mas`, `pipenv`, `python@3.12`
+- 터미널/에디터: iTerm2, Powerlevel10k, Visual Studio Code, PyCharm
+- 개발 앱: Docker Desktop, Microsoft Remote Desktop
+- AI 도구: ChatGPT, Claude, Claude Code, CodexBar
+- 생산성/유틸리티: AppCleaner, BetterTouchTool, Doll, Google Drive, Keka, Maccy, Notion, Slack, Zoom
+- 브라우저/미디어: Google Chrome, IINA, Spotify
+- Mac App Store 앱: KakaoTalk, RunCat, Xcode
 
 필요하면 `initial/.zshrc`, `initial/.vimrc`를 홈 디렉터리에 복사해 사용할 수 있습니다.
 
