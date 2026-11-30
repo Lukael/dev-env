@@ -117,6 +117,7 @@ source /opt/homebrew/share/powerlevel10k/powerlevel10k.zsh-theme
 [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
 typeset -g POWERLEVEL9K_INSTANT_PROMPT=quiet
 
+export PATH="$(brew --prefix python)/libexec/bin:$PATH"
 alias python='python3'
 alias zshrc='vim ~/.zshrc && source ~/.zshrc'
 alias sshconfig='vim ~/.ssh/config'
@@ -125,26 +126,232 @@ alias play='cd ~/Develop/playground'
 alias pylint='python3 -m pylint'
 alias lint='isort . && black . && pylint .'
 
-cursor() {
-    if [ "$1" = "work" ]; then
-        shift
-		echo "Connected to Workstation"
-        command cursor ~/Develop/workspace/work.code-workspace
-    elif [ "$1" = "pc0" ]; then
-        shift
-		echo "Connected to PC 0"
-        command cursor ~/Develop/workspace/pc0.code-workspace 
-    elif [ "$1" = "rack1" ]; then
-        shift
-		echo "Connected to Rack Server 1"
-        command cursor ~/Develop/workspace/rack1.code-workspace
-    elif [ "$1" = "rack2" ]; then
-        shift
-		echo "Connected to Rack Server 2"
-        command cursor ~/Develop/workspace/rack2.code-workspace
-    else
-        command cursor "$@"
-    fi
-}
 
 export PATH=$PATH:/Users/lukael/.spicetify
+eval "$(fnm env --use-on-cd --shell zsh)"
+export CODER_NO_VERSION_WARNING=true
+
+# ------------------------------------------------------------
+# Remote path completion and command wrapper for:
+#   code <ssh-config-host> <remote-path>
+#
+# Examples:
+#   code work
+#   code work /home/lukael/data/project
+#   code rack1 /data/app
+#   code ./
+# ------------------------------------------------------------
+
+# SSH timeout used by remote path completion.
+# Lower it for faster failure, or increase it for slow networks.
+VSCODE_REMOTE_COMPLETION_TIMEOUT="${VSCODE_REMOTE_COMPLETION_TIMEOUT:-2}"
+
+# Default remote directory used when no path has been typed yet.
+VSCODE_REMOTE_DEFAULT_DIR="${VSCODE_REMOTE_DEFAULT_DIR:-/home/lukael/data}"
+
+# Load completion support only when it is not available yet.
+autoload -Uz compinit
+if ! typeset -f compdef >/dev/null 2>&1; then
+  compinit
+fi
+
+# Read SSH aliases from ~/.ssh/config only.
+# Included configuration files are intentionally ignored.
+# Wildcard and negated Host patterns are excluded.
+__vscode_ssh_hosts() {
+  emulate -L zsh
+
+  local config="${HOME}/.ssh/config"
+  [[ -r "$config" ]] || return 0
+
+  awk '
+    /^[[:space:]]*[Hh][Oo][Ss][Tt][[:space:]]+/ {
+      sub(/#.*/, "")
+
+      for (i = 2; i <= NF; i++) {
+        if ($i !~ /[*?!]/) {
+          print $i
+        }
+      }
+    }
+  ' "$config"
+}
+
+# Apply color rules only to the actual SSH host aliases.
+__vscode_configure_host_colors() {
+  emulate -L zsh
+  setopt extendedglob
+
+  local host
+  local -a rules
+
+  zmodload -i zsh/complist
+
+  for host in "${(@f)$(__vscode_ssh_hosts)}"; do
+    rules+=("=${(b)host}=1;35")
+  done
+
+  # The final empty rule retains zsh's default file and directory colors.
+  zstyle ':completion:*:*:code:*:ssh-hosts' list-colors \
+    "${rules[@]}" ''
+}
+
+__vscode_configure_host_colors
+
+# Keep SSH hosts in a separate completion group.
+zstyle ':completion:*:*:code:*:ssh-hosts' group-name ssh-hosts
+zstyle ':completion:*:*:code:*:*' group-order ssh-hosts -default-
+
+# Return success when the argument is a Host declared in ~/.ssh/config.
+__vscode_is_ssh_host() {
+  emulate -L zsh
+
+  local target="$1"
+  local -a hosts
+
+  hosts=("${(@f)$(__vscode_ssh_hosts)}")
+
+  (( ${hosts[(Ie)$target]} ))
+}
+
+# Complete SSH hosts defined directly in ~/.ssh/config.
+__vscode_complete_ssh_hosts() {
+  emulate -L zsh
+
+  local -a hosts expl
+  hosts=("${(@f)$(__vscode_ssh_hosts)}")
+
+  (( ${#hosts} )) || return 1
+
+  _description ssh-hosts expl ''
+  compadd "${expl[@]}" -a hosts
+}
+
+# Enable colored completion lists and color SSH hosts bright cyan.
+zmodload -i zsh/complist
+
+# List files and directories from a remote directory through SSH.
+__vscode_remote_ls() {
+  emulate -L zsh
+
+  local host="$1"
+  local dir="$2"
+
+  [[ -z "$dir" ]] && dir="."
+
+  ssh \
+    -o BatchMode=yes \
+    -o ConnectTimeout="${VSCODE_REMOTE_COMPLETION_TIMEOUT}" \
+    "$host" \
+    "LC_ALL=C command ls -1Ap -- ${(qqq)dir} 2>/dev/null"
+}
+
+# Complete the remote path argument.
+__vscode_complete_remote_paths() {
+  emulate -L zsh
+
+  local host="$1"
+  local cur="$words[CURRENT]"
+
+  # Use the default remote directory when no path has been typed yet.
+  if [[ -z "$cur" ]]; then
+    cur="${VSCODE_REMOTE_DEFAULT_DIR%/}/"
+  fi
+
+  local list_dir partial candidate_prefix
+
+  if [[ "$cur" == */ ]]; then
+    list_dir="${cur%/}"
+    [[ -z "$list_dir" ]] && list_dir="/"
+
+    partial=""
+    candidate_prefix="$cur"
+  elif [[ "$cur" == */* ]]; then
+    list_dir="${cur%/*}"
+    partial="${cur##*/}"
+
+    [[ -z "$list_dir" ]] && list_dir="/"
+
+    if [[ "$list_dir" == "/" ]]; then
+      candidate_prefix="/"
+    else
+      candidate_prefix="${list_dir}/"
+    fi
+  else
+    # A relative path is completed from the remote login directory.
+    list_dir="."
+    partial="$cur"
+    candidate_prefix=""
+  fi
+
+  local -a entries candidates
+  entries=("${(@f)$(__vscode_remote_ls "$host" "$list_dir")}")
+  candidates=()
+
+  local entry
+  for entry in "${entries[@]}"; do
+    if [[ -z "$partial" || "$entry" == "$partial"* ]]; then
+      candidates+=("${candidate_prefix}${entry}")
+    fi
+  done
+
+  (( ${#candidates} )) || return 1
+
+  # Do not append a space after completion.
+  # Directory candidates already end with / and can be completed further.
+  compadd -S '' -- "${candidates[@]}"
+}
+
+# Complete the code command.
+__vscode_code_completion() {
+  emulate -L zsh
+  setopt extendedglob
+
+  # Complete normal local paths and SSH hosts together.
+  if (( CURRENT == 2 )); then
+    _alternative \
+      'ssh-hosts::__vscode_complete_ssh_hosts' \
+      'local-files::_files'
+    return
+  fi
+
+  # Complete remote paths for a Host declared in ~/.ssh/config.
+  if (( CURRENT == 3 )) && __vscode_is_ssh_host "$words[2]"; then
+    if [[ "$words[CURRENT]" == -* ]]; then
+      _default
+      return
+    fi
+
+    __vscode_complete_remote_paths "$words[2]"
+    return
+  fi
+
+  _default
+}
+
+# Translate `code <ssh-host> <remote-path>` into VS Code Remote CLI syntax.
+code() {
+  emulate -L zsh
+
+  local host="$1"
+
+  if (( $# >= 1 )) && __vscode_is_ssh_host "$host"; then
+    shift
+
+    if (( $# == 0 )); then
+      command code \
+        --remote "ssh-remote+${host}" \
+        "${VSCODE_REMOTE_DEFAULT_DIR}"
+    else
+      command code \
+        --remote "ssh-remote+${host}" \
+        "$@"
+    fi
+
+    return
+  fi
+
+  command code "$@"
+}
+
+compdef __vscode_code_completion code
