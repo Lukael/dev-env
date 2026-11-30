@@ -12,6 +12,7 @@
 | [`server/gpu-monitoring/`](./server/gpu-monitoring) | GPU 사용 현황 대시보드와 유휴 GPU 프로세스 감지/알림 스크립트입니다. |
 | [`server/reboot-notify/`](./server/reboot-notify) | 서버 재부팅 시 Slack으로 알림을 보내는 systemd 서비스 예시입니다. |
 | [`hardware/`](./hardware) | 키보드/트랙볼 키맵 설정 백업 파일입니다. |
+| [`scripts/claude/`](./scripts/claude) | Claude 데스크톱 앱을 키보드만으로 쓰기 위한 Hammerspoon 스크립트입니다. |
 
 ## 빠른 시작
 
