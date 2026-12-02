@@ -4,3 +4,4 @@ package.path = dir .. "?.lua;" .. package.path
 
 require("claude-search-split")
 require("claude-split-focus")
+require("claude-scroll")

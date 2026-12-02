@@ -86,6 +86,20 @@ function M.center(el)
   if f then return { x = f.x + f.w / 2, y = f.y + f.h / 2 } end
 end
 
+-- 각 분할의 대화 입력창, 왼쪽(위)부터. { el, f = 프레임, x, y = 중심 }
+function M.prompts(ax)
+  local list = {}
+  M.walk(M.window(ax), function(el)
+    if M.attr(el, "AXRole") == "AXTextArea" and M.labelOf(el) == "Prompt" then
+      local f = M.frame(el)
+      if f then list[#list + 1] = { el = el, f = f, x = f.x + f.w / 2, y = f.y + f.h / 2 } end
+      return "skip"
+    end
+  end, { maxNodes = 5000 })
+  table.sort(list, function(a, b) return a.x < b.x or (a.x == b.x and a.y < b.y) end)
+  return list
+end
+
 -- cond()가 값을 줄 때까지 최대 timeout초 기다린다. 앱이 다시 그리는 시간이 그때그때 달라 고정 대기 대신 쓴다
 function M.waitFor(cond, timeout)
   local deadline = hs.timer.secondsSinceEpoch() + timeout
