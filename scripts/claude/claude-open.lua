@@ -230,12 +230,33 @@ local function collapsedGroups(ax, texts)
   return #matched > 0 and matched or all
 end
 
+-- 창 win의 사이드바 머리줄 펼치기/접기 버튼("Show sidebar" / "Hide sidebar")
+local function sidebarButton(win, label)
+  local btn
+  M.walk(win, function(el)
+    if M.attr(el, "AXRole") == "AXButton" and M.labelOf(el) == label then btn = el return true end
+  end, { maxNodes = 3000 })
+  return btn
+end
+
 function M.byName(name, mode, texts)
   local _, ax = M.app()
   if not ax then return false end
   local function find() return M.findInSidebar(ax, name, texts) end
-  -- Search가 닫힌 직후엔 사이드바가 AX 트리에 다시 나타나기까지 잠깐 걸린다
-  local el = M.waitFor(find, 0.5)
+  -- 새 창으로 열면 포커스가 새 창으로 가므로, 사이드바를 다시 접을 원래 창을 기억해 둔다
+  local win = M.window(ax)
+  -- Search가 닫힌 직후엔 사이드바가 AX 트리에 다시 나타나기까지 잠깐 걸린다.
+  -- 사이드바가 접혀 있으면 세션 목록이 아예 없고 "Show sidebar" 버튼만 있다. 잠깐 펼쳤다가 끝나면 다시 접는다
+  local el, show
+  M.waitFor(function()
+    el = find()
+    show = not el and sidebarButton(win, "Show sidebar")
+    return el or show
+  end, 0.5)
+  if show then
+    show:performAction("AXPress")
+    el = M.waitFor(find, 1.5) -- 펼친 뒤 세션 목록이 AX에 뜨기까지 실측 0.7초쯤
+  end
   -- 접힌 그룹 안의 세션은 AX 트리에 없다. 그룹을 펼쳐서 찾고, 끝나면 다시 접는다
   local expanded = {}
   if not el then
@@ -251,9 +272,11 @@ function M.byName(name, mode, texts)
   else
     hs.alert.show("Claude: 사이드바에서 찾지 못함: " .. name)
   end
-  if #expanded > 0 then
-    hs.timer.usleep(300000) -- 클릭이 처리된 뒤에 접기
-    for _, g in ipairs(expanded) do g:performAction("AXPress") end
+  if #expanded > 0 or show then hs.timer.usleep(300000) end -- 클릭이 처리된 뒤에 접기
+  for _, g in ipairs(expanded) do g:performAction("AXPress") end
+  if show then
+    local hide = M.waitFor(function() return sidebarButton(win, "Hide sidebar") end, 0.5)
+    if hide then hide:performAction("AXPress") end
   end
   return ok
 end
