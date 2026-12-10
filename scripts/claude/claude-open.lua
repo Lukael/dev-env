@@ -100,13 +100,23 @@ function M.prompts(ax)
   return list
 end
 
+-- 창의 사이드바 영역(AXGroup "Sidebar" 랜드마크). 사이드바 안만 훑으면 분할이 많아도 빠르다
+-- (분할 5개에서 실측: 창 왼쪽 45% 1541개 노드 102ms → 사이드바 안 11개 노드 1ms)
+function M.sidebar(win)
+  local sb
+  M.walk(win, function(el)
+    if M.attr(el, "AXSubrole") == "AXLandmarkComplementary" and M.labelOf(el) == "Sidebar" then sb = el return true end
+  end, { maxNodes = 300 })
+  return sb
+end
+
 -- cond()가 값을 줄 때까지 최대 timeout초 기다린다. 앱이 다시 그리는 시간이 그때그때 달라 고정 대기 대신 쓴다
 function M.waitFor(cond, timeout)
   local deadline = hs.timer.secondsSinceEpoch() + timeout
   while true do
     local v = cond()
     if v or hs.timer.secondsSinceEpoch() >= deadline then return v end
-    hs.timer.usleep(30000)
+    hs.timer.usleep(20000)
   end
 end
 
@@ -136,7 +146,8 @@ local function reveal(el)
     local pt = M.center(el)
     return pt and hitsElement(el, pt) and pt
   end
-  local pt = visible()
+  -- 방금 펼친 사이드바는 아직 들어오는 중일 수 있어 잠깐 기다려 본다(실측: 목록이 뜬 뒤 0.03초쯤)
+  local pt = M.waitFor(visible, 0.2)
   if pt then return pt end
   -- actionNames에 없어도 Chromium이 받아 주는 경우가 있어 그냥 시도
   el:performAction("AXScrollToVisible")
@@ -187,13 +198,14 @@ function M.matchScore(l, name, texts)
   return best
 end
 
-function M.findInSidebar(ax, name, texts)
+-- root: 훑을 곳(M.sidebar). 없으면 창 전체의 왼쪽 45%를 훑는다(분할이 많으면 느림)
+function M.findInSidebar(ax, name, texts, root)
   local win = M.window(ax)
   local wf = win and M.frame(win)
   if not wf then return nil end
-  local limitX = wf.x + wf.w * 0.45 -- shortcut: 사이드바가 창 왼쪽 45% 안에 있다고 가정, 사이드바를 오른쪽에 두면 수정
+  local limitX = wf.x + wf.w * 0.45 -- shortcut: 사이드바 영역을 못 찾았을 때만 쓰는 가정, 사이드바를 오른쪽에 두면 수정
   local best, bestScore = nil, 0
-  M.walk(win, function(el)
+  M.walk(root or win, function(el)
     local f = M.frame(el)
     if f and f.x > limitX then return "skip" end
     -- 사이드바에서 세션은 AXLink, 프로젝트 그룹은 AXButton이다. 그룹 이름과 섞이지 않게 링크만 본다
@@ -208,12 +220,12 @@ function M.findInSidebar(ax, name, texts)
 end
 
 -- 접힌 프로젝트 그룹. 이름이 검색 결과 글자 조각(프로젝트명)과 맞는 그룹만, 없으면 전부
-local function collapsedGroups(ax, texts)
+local function collapsedGroups(ax, texts, root)
   local win = M.window(ax)
   local wf = win and M.frame(win)
   if not wf then return {} end
   local all, matched = {}, {}
-  M.walk(win, function(el)
+  M.walk(root or win, function(el)
     local f = M.frame(el)
     if f and f.x > wf.x + wf.w * 0.45 then return "skip" end
     if M.attr(el, "AXRole") ~= "AXButton" or M.attr(el, "AXExpanded") ~= false then return end
@@ -230,10 +242,10 @@ local function collapsedGroups(ax, texts)
   return #matched > 0 and matched or all
 end
 
--- 창 win의 사이드바 머리줄 펼치기/접기 버튼("Show sidebar" / "Hide sidebar")
-local function sidebarButton(win, label)
+-- 사이드바 머리줄의 펼치기/접기 버튼("Show sidebar" / "Hide sidebar")
+local function sidebarButton(root, label)
   local btn
-  M.walk(win, function(el)
+  M.walk(root, function(el)
     if M.attr(el, "AXRole") == "AXButton" and M.labelOf(el) == label then btn = el return true end
   end, { maxNodes = 3000 })
   return btn
@@ -242,25 +254,28 @@ end
 function M.byName(name, mode, texts)
   local _, ax = M.app()
   if not ax then return false end
-  local function find() return M.findInSidebar(ax, name, texts) end
   -- 새 창으로 열면 포커스가 새 창으로 가므로, 사이드바를 다시 접을 원래 창을 기억해 둔다
   local win = M.window(ax)
-  -- Search가 닫힌 직후엔 사이드바가 AX 트리에 다시 나타나기까지 잠깐 걸린다.
+  -- Search가 닫힌 직후엔 사이드바가 AX 트리에 다시 나타나기까지 잠깐 걸린다(실측 0.09초쯤).
+  -- 사이드바 영역을 못 찾으면(앱이 이름표를 바꾸면) 창 전체를 훑는다: 느리지만 동작은 한다
+  M.waitFor(function() return M.sidebar(win) end, 0.5)
+  local function root() return M.sidebar(win) or win end
+  local function find() return M.findInSidebar(ax, name, texts, root()) end
   -- 사이드바가 접혀 있으면 세션 목록이 아예 없고 "Show sidebar" 버튼만 있다. 잠깐 펼쳤다가 끝나면 다시 접는다
   local el, show
   M.waitFor(function()
     el = find()
-    show = not el and sidebarButton(win, "Show sidebar")
+    show = not el and sidebarButton(root(), "Show sidebar")
     return el or show
   end, 0.5)
   if show then
     show:performAction("AXPress")
-    el = M.waitFor(find, 1.5) -- 펼친 뒤 세션 목록이 AX에 뜨기까지 실측 0.7초쯤
+    el = M.waitFor(find, 1.5) -- 실측: 펼치고 0.13초쯤 뒤 세션 목록이 AX에 뜬다
   end
   -- 접힌 그룹 안의 세션은 AX 트리에 없다. 그룹을 펼쳐서 찾고, 끝나면 다시 접는다
   local expanded = {}
   if not el then
-    for _, g in ipairs(collapsedGroups(ax, texts)) do
+    for _, g in ipairs(collapsedGroups(ax, texts, root())) do
       g:performAction("AXPress")
       expanded[#expanded + 1] = g
     end
@@ -268,14 +283,23 @@ function M.byName(name, mode, texts)
   end
   local ok = false
   if el then
+    local before = M.attr(ax, "AXFocusedUIElement")
     ok = M.session(el, mode) -- 펼쳐서 화면 밖으로 밀려났으면 session 안에서 사이드바를 스크롤한다
+    if ok and (show or #expanded > 0) then
+      -- 클릭이 처리돼 새 분할의 입력창이나 새 창으로 포커스가 옮겨 가면 바로 접는다.
+      -- 먼저 접으면 클릭이 사라진 사이드바에 떨어질 수 있다. 신호가 없으면 0.3초 뒤 그냥 접는다(예전과 같음)
+      M.waitFor(function()
+        if M.attr(ax, "AXFocusedWindow") ~= win then return true end
+        local f = M.attr(ax, "AXFocusedUIElement")
+        return f ~= before and M.attr(f, "AXRole") == "AXTextArea" and M.labelOf(f) == "Prompt"
+      end, 0.3)
+    end
   else
     hs.alert.show("Claude: 사이드바에서 찾지 못함: " .. name)
   end
-  if #expanded > 0 or show then hs.timer.usleep(300000) end -- 클릭이 처리된 뒤에 접기
   for _, g in ipairs(expanded) do g:performAction("AXPress") end
   if show then
-    local hide = M.waitFor(function() return sidebarButton(win, "Hide sidebar") end, 0.5)
+    local hide = M.waitFor(function() return sidebarButton(root(), "Hide sidebar") end, 0.5)
     if hide then hide:performAction("AXPress") end
   end
   return ok
