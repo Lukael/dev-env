@@ -31,7 +31,7 @@ brew bundle --file=brewfile
 - 터미널/에디터: iTerm2, Powerlevel10k, Visual Studio Code, PyCharm
 - 개발 앱: Docker Desktop, Microsoft Remote Desktop
 - AI 도구: ChatGPT, Claude, Claude Code, CodexBar
-- 생산성/유틸리티: AppCleaner, BetterTouchTool, Doll, Google Drive, Keka, Maccy, Notion, Slack, Zoom
+- 생산성/유틸리티: AppCleaner, BetterTouchTool, Google Drive, Keka, Maccy, Notion, Slack, Zoom
 - 브라우저/미디어: Google Chrome, IINA, Spotify
 - Mac App Store 앱: KakaoTalk, RunCat, Xcode
 
