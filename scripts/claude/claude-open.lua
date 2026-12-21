@@ -323,12 +323,25 @@ function M.bindWhenFront(mods, key, fn, repeatFn)
   return hk
 end
 
-M.watcher = hs.application.watcher.new(function(_, event, app)
-  if event ~= hs.application.watcher.activated then return end
-  local on = isClaude(app)
+local function setEnabled(on)
   for _, hk in ipairs(frontHotkeys) do
     if on then hk:enable() else hk:disable() end
   end
+end
+
+M.watcher = hs.application.watcher.new(function(_, event, app)
+  if event == hs.application.watcher.activated then setEnabled(isClaude(app)) end
+end):start()
+
+-- 화면을 잠그면 잠금 화면이 앞 앱이 돼 단축키가 꺼지는데, 잠금을 풀어도 "Claude가 앞으로 나왔다" 알림이
+-- 오지 않을 수 있다. 잠금 해제·깨어남 때 실제 앞 앱을 다시 확인하고, 앞 앱이 늦게 정해질 때를 위해 두 번 더 본다
+local function resync() setEnabled(isClaude(hs.application.frontmostApplication())) end
+M.resyncTimers = {}
+M.wakeWatcher = hs.caffeinate.watcher.new(function(event)
+  local w = hs.caffeinate.watcher
+  if event ~= w.screensDidUnlock and event ~= w.screensDidWake and event ~= w.systemDidWake and event ~= w.sessionDidBecomeActive then return end
+  resync()
+  for i, delay in ipairs({ 0.5, 1.5 }) do M.resyncTimers[i] = hs.timer.doAfter(delay, resync) end
 end):start()
 
 assert(M.matchScore("Fix login", "Fix login") == math.huge)
